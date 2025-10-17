@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Component Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .main-layout {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 20px;
+            height: calc(100vh - 200px);
+        }
+        
+        .sidebar {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .image-viewer {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .section:last-child {
+            border-bottom: none;
+        }
+        
+        .section h3 {
+            color: #34495e;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+        
+        .file-upload {
+            border: 2px dashed #3498db;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .file-upload:hover {
+            border-color: #2980b9;
+            background: #f8f9fa;
+        }
+        
+        .file-upload.dragover {
+            border-color: #27ae60;
+            background: #e8f5e8;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #555;
+        }
+        
+        input[type="range"], select, input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        input[type="range"] {
+            padding: 0;
+        }
+        
+        .range-value {
+            font-size: 12px;
+            color: #666;
+            margin-top: 2px;
+        }
+        
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background: #2980b9;
+            transform: translateY(-1px);
+        }
+        
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn.success { background: #27ae60; }
+        .btn.success:hover { background: #229954; }
+        
+        .btn.warning { background: #f39c12; }
+        .btn.warning:hover { background: #e67e22; }
+        
+        .btn.info { background: #3498db; }
+        .btn.info:hover { background: #2980b9; }
+        
+        .btn.danger { background: #e74c3c; }
+        .btn.danger:hover { background: #c0392b; }
+        
+        .components-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .component-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.2s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .component-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .component-item.selected {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .component-info {
+            font-size: 12px;
+        }
+        
+        .component-checkbox {
+            margin-right: 10px;
+        }
+        
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 300px);
+            overflow: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 6px;
+            padding: 5px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            z-index: 10;
+        }
+        
+        .zoom-btn {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        
+        .zoom-btn:hover {
+            background: #f0f0f0;
+            border-color: #bbb;
+        }
+        
+        .zoom-btn:active {
+            background: #e0e0e0;
+        }
+        
+        .zoom-level {
+            background: #f8f9fa;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #333;
+            min-width: 45px;
+            text-align: center;
+        }
+        
+        #imageCanvas {
+            cursor: crosshair;
+            display: block;
+            border: none;
+        }
+        
+        .status-bar {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        .preview-panel {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+        }
+        
+        .debug-panel {
+            margin-top: 15px;
+        }
+        
+        .debug-images {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .debug-image {
+            text-align: center;
+        }
+        
+        .debug-image img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        
+        .debug-image label {
+            display: block;
+            margin-top: 5px;
+            font-size: 11px;
+            color: #666;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .error {
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c33;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        
+        .success-message {
+            background: #efe;
+            border: 1px solid #cfc;
+            color: #363;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .stat-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Interactive Component Detection</h1>
+            <p>Upload an image, detect components, and extract them with OCR</p>
+        </div>
+        
+        <div class="main-layout">
+            <!-- Sidebar Controls -->
+            <div class="sidebar">
+                <!-- File Upload -->
+                <div class="section">
+                    <h3>📁 Upload Image</h3>
+                    <div class="file-upload" onclick="document.getElementById('fileInput').click()">
+                        <div>Click to select or drag & drop an image</div>
+                        <small style="color: #666; margin-top: 5px; display: block;">
+                            Supports: PNG, JPG, JPEG, PDF (max 50MB)
+                        </small>
+                    </div>
+                    <input type="file" id="fileInput" accept="image/*,.pdf" />
+                    
+                    <!-- HD Mode Toggle -->
+                    <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                        <label style="display: flex; align-items: center; cursor: pointer; margin: 0;">
+                            <input type="checkbox" id="hdModeToggle" style="margin-right: 8px;">
+                            <span style="font-weight: 500;">HD Mode (Original Quality)</span>
+                        </label>
+                        <small style="color: #666; margin-top: 4px; display: block;" id="formatInfo">
+                            Toggle for maximum image quality
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Image Controls -->
+                <div class="section">
+                    <h3>🔍 Image Controls</h3>
+                    
+                    <div class="form-group">
+                        <label>Image Scale: <span class="range-value" id="scaleValue">100</span>%</label>
+                        <input type="range" id="imageScale" min="10" max="200" value="100" step="10" onchange="updateImageScale()">
+                    </div>
+                    
+                    <button class="btn" onclick="resetImageView()" id="resetViewBtn" disabled>
+                        Reset View
+                    </button>
+                    
+                    <!-- Upload Progress -->
+                    <div id="uploadProgress" style="display: none; margin-top: 10px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <span>Uploading...</span>
+                            <span id="uploadPercent">0%</span>
+                        </div>
+                        <div style="background: #e9ecef; height: 8px; border-radius: 4px;">
+                            <div id="uploadBar" style="background: #007bff; height: 100%; width: 0%; border-radius: 4px; transition: width 0.3s;"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Detection Parameters -->
+                <div class="section">
+                    <h3>🔧 Detection Parameters</h3>
+                    
+                    <div class="form-group">
+                        <label>Threshold Method:</label>
+                        <select id="threshold">
+                            <option value="otsu">OTSU (Automatic)</option>
+                            <option value="adaptive">Adaptive</option>
+                            <option value="fixed">Fixed Value</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Fixed Threshold: <span class="range-value" id="fixedThreshValue">240</span></label>
+                        <input type="range" id="fixedThresh" min="100" max="255" value="240">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Morphology Width: <span class="range-value" id="morphWValue">50</span></label>
+                        <input type="range" id="morphW" min="1" max="300" value="50">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Morphology Height: <span class="range-value" id="morphHValue">12</span></label>
+                        <input type="range" id="morphH" min="1" max="200" value="12">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Min Area (pixels):</label>
+                        <input type="number" id="minArea" value="50000" min="1000" step="1000">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Min Width:</label>
+                        <input type="number" id="minW" value="200" min="10" step="10">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Min Height:</label>
+                        <input type="number" id="minH" value="60" min="10" step="10">
+                    </div>
+                    
+                    <button class="btn success" onclick="runDetection()" disabled id="detectBtn">
+                        Run Detection
+                    </button>
+                </div>
+                
+                <!-- Results -->
+                <div class="section">
+                    <h3>📊 Detection Results</h3>
+                    
+                    <div class="stats">
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalComponents">0</div>
+                            <div class="stat-label">Components</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="selectedCount">0</div>
+                            <div class="stat-label">Selected</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalArea">0</div>
+                            <div class="stat-label">Total Area</div>
+                        </div>
+                    </div>
+                    
+                    <div class="components-list" id="componentsList">
+                        <div style="padding: 20px; text-align: center; color: #666;">
+                            No components detected yet
+                        </div>
+                    </div>
+                    
+                    <button class="btn warning" onclick="mergeSelected()" disabled id="mergeBtn">
+                        Merge Selected
+                    </button>
+                    <button class="btn info" onclick="expandSelected()" disabled id="expandBtn">
+                        Expand Selected
+                    </button>
+                    <button class="btn danger" onclick="deleteSelected()" disabled id="deleteBtn">
+                        Delete Selected
+                    </button>
+                    
+                    <!-- Expand Controls -->
+                    <div style="margin-top: 10px;">
+                        <div class="form-group">
+                            <label>Expansion Distance: <span class="range-value" id="proximityValue">20</span>px</label>
+                            <input type="range" id="proximity" min="5" max="100" value="20" title="How many pixels to expand boxes outward">
+                        </div>
+                        <div class="form-group">
+                            <label>Edge Sensitivity: <span class="range-value" id="similarityValue">50</span>%</label>
+                            <input type="range" id="similarity" min="10" max="90" value="50" title="Sensitivity for detecting edges to include in expansion">
+                        </div>
+                    </div>
+                    
+                    <!-- Manual Box Controls -->
+                    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+                        <h4 style="margin-bottom: 10px; font-size: 14px;">Manual Box Creation</h4>
+                        <button class="btn" onclick="toggleBoxCreation()" id="createBoxBtn">
+                            Create New Box
+                        </button>
+                        <div id="boxCreationMode" style="display: none; margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; font-size: 12px;">
+                            📝 Click and drag on the image to create a new box<br>
+                            🔄 Drag existing boxes to move them<br>
+                            🔧 Drag corners/edges to resize
+                        </div>
+                        
+                        <!-- Interaction Help -->
+                        <div style="margin-top: 10px; padding: 10px; background: #e8f4f8; border-radius: 4px; font-size: 12px; line-height: 1.5;">
+                            <strong>🖱️ Mouse Controls:</strong><br>
+                            • <strong>Click & Drag:</strong> Move/resize boxes<br>
+                            • <strong>Ctrl + Click:</strong> Select/deselect boxes<br>
+                            • <strong>Ctrl + Shift + Click:</strong> Add to selection<br>
+                            • <strong>Ctrl + Wheel:</strong> Zoom in/out<br><br>
+                            <strong>⌨️ Keyboard:</strong><br>
+                            • <strong>Delete Key:</strong> Delete selected boxes<br>
+                            • <strong>Ctrl + 0:</strong> Reset zoom
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Save Options -->
+                <div class="section">
+                    <h3>💾 Save Crops</h3>
+                    
+                    <div class="form-group">
+                        <label>Output Folder:</label>
+                        <input type="text" id="outputFolder" value="crops" placeholder="output_folder_name">
+                    </div>
+                    
+                    <!-- OCR Configuration -->
+                    <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                        <h4 style="margin-bottom: 10px; font-size: 14px;">📝 OCR Settings</h4>
+                        
+                        <div class="form-group">
+                            <label>OCR Region: <span class="range-value" id="topPctValue">12</span>% from</label>
+                            <select id="ocrLocation" style="margin-left: 5px; padding: 2px;">
+                                <option value="top">Top</option>
+                                <option value="bottom" selected>Bottom</option>
+                                <option value="left">Left</option>
+                                <option value="right">Right</option>
+                                <option value="bottom-left">Bottom-Left</option>
+                                <option value="bottom-right">Bottom-Right</option>
+                                <option value="top-left">Top-Left</option>
+                                <option value="top-right">Top-Right</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Region Size: <span class="range-value" id="topPctValue">12</span>%</label>
+                            <input type="range" id="topPct" min="5" max="50" value="12" title="Percentage of image area to use for OCR detection">
+                        </div>
+                        
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            OCR will search for text in the specified region to use as filename/title in coordinates.csv
+                        </small>
+                    </div>
+                    
+                    <button class="btn success" onclick="saveCrops()" disabled id="saveBtn">
+                        Save All Crops
+                    </button>
+                </div>
+                
+                <!-- Preview -->
+                <div class="preview-panel" id="previewPanel" style="display: none;">
+                    <h4>🔍 Preview</h4>
+                    <img id="previewImage" class="preview-image" />
+                    <div id="previewInfo" style="margin-top: 10px; font-size: 12px; color: #666;"></div>
+                </div>
+            </div>
+            
+            <!-- Main Image Viewer -->
+            <div class="image-viewer">
+                <div class="canvas-container">
+                    <canvas id="imageCanvas"></canvas>
+                    <div class="zoom-controls">
+                        <button class="zoom-btn" onclick="zoomOut()" title="Zoom Out (Ctrl + Mouse Wheel)">−</button>
+                        <span class="zoom-level" id="zoomLevel">100%</span>
+                        <button class="zoom-btn" onclick="zoomIn()" title="Zoom In (Ctrl + Mouse Wheel)">+</button>
+                        <button class="zoom-btn" onclick="resetZoom()" title="Reset Zoom (Ctrl + 0)">⌂</button>
+                    </div>
+                    <div class="loading" id="loading">
+                        <div>Processing...</div>
+                    </div>
+                </div>
+                <div class="status-bar" id="statusBar">
+                    Ready - Upload an image to start. Use Ctrl + Mouse Wheel to zoom.
+                </div>
+                
+                <!-- Debug Panel -->
+                <div class="debug-panel" id="debugPanel" style="display: none;">
+                    <h4>🔬 Debug Images</h4>
+                    <div class="debug-images" id="debugImages"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let currentImage = null;
+        let components = [];
+        let selectedComponents = new Set();
+        let canvas, ctx;
+        let imageScale = 1;
+        let imageOffset = {x: 0, y: 0};
+        let imageBaseScale = 1; // Base scale for fitting to canvas
+        let userScale = 1; // User-controlled scale multiplier
+        let isLargeImage = false;
+        
+        // Zoom state
+        let zoomLevel = 1.0;
+        let minZoom = 0.1;
+        let maxZoom = 10.0;
+        let zoomStep = 0.1;
+        let canvasContainer = null;
+        
+        // Manual box creation state
+        let boxCreationMode = false;
+        let isCreatingBox = false;
+        let isDragging = false;
+        let dragStart = {x: 0, y: 0};
+        let dragComponent = null;
+        let dragHandle = null; // 'move', 'resize-nw', 'resize-ne', 'resize-sw', 'resize-se', 'resize-n', 'resize-s', 'resize-e', 'resize-w'
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let cachedBaseImage = null; // Cache for base image during drag operations
+        let mouseDownPos = {x: 0, y: 0}; // Track mouse down position for click detection
+        let hasDraggedMouse = false; // Track if mouse has moved significantly
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            canvas = document.getElementById('imageCanvas');
+            ctx = canvas.getContext('2d');
+            canvasContainer = document.querySelector('.canvas-container');
+            
+            setupEventListeners();
+            updateRangeValues();
+        });
+
+        function setupEventListeners() {
+            // File upload
+            const fileInput = document.getElementById('fileInput');
+            const fileUpload = document.querySelector('.file-upload');
+            
+            fileInput.addEventListener('change', handleFileSelect);
+            
+            // HD Mode toggle
+            const hdModeToggle = document.getElementById('hdModeToggle');
+            hdModeToggle.addEventListener('change', handleHDModeToggle);
+            
+            // Drag and drop
+            fileUpload.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                fileUpload.classList.add('dragover');
+            });
+            
+            fileUpload.addEventListener('dragleave', () => {
+                fileUpload.classList.remove('dragover');
+            });
+            
+            fileUpload.addEventListener('drop', (e) => {
+                e.preventDefault();
+                fileUpload.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+            
+            // Range sliders
+            document.getElementById('fixedThresh').addEventListener('input', updateRangeValues);
+            document.getElementById('morphW').addEventListener('input', updateRangeValues);
+            document.getElementById('morphH').addEventListener('input', updateRangeValues);
+            document.getElementById('topPct').addEventListener('input', updateRangeValues);
+            document.getElementById('proximity').addEventListener('input', updateRangeValues);
+            document.getElementById('similarity').addEventListener('input', updateRangeValues);
+            
+            // Canvas events
+            canvas.addEventListener('mousedown', handleCanvasMouseDown);
+            canvas.addEventListener('mousemove', handleCanvasMouseMove);
+            canvas.addEventListener('mouseup', handleCanvasMouseUp);
+            canvas.addEventListener('click', handleCanvasClick);
+            
+            // Zoom events
+            canvas.addEventListener('wheel', handleCanvasWheel, { passive: false });
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+        }
+
+        function updateRangeValues() {
+            document.getElementById('fixedThreshValue').textContent = document.getElementById('fixedThresh').value;
+            document.getElementById('morphWValue').textContent = document.getElementById('morphW').value;
+            document.getElementById('morphHValue').textContent = document.getElementById('morphH').value;
+            document.getElementById('topPctValue').textContent = document.getElementById('topPct').value + '%';
+            document.getElementById('proximityValue').textContent = document.getElementById('proximity').value;
+            document.getElementById('similarityValue').textContent = document.getElementById('similarity').value;
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        async function handleFile(file) {
+            showLoading(true);
+            showUploadProgress(true);
+            updateStatus('Uploading file...');
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                // Simulate upload progress for better UX
+                simulateUploadProgress();
+                
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    isLargeImage = false;  // Always false now
+                    currentImage = {
+                        data: result.image,  // Always present now
+                        width: result.width,
+                        height: result.height,
+                        filename: result.filename
+                    };
+                    
+                    // Reset zoom when loading new image
+                    zoomLevel = 1.0;
+                    
+                    // Clear cached base image
+                    cachedBaseImage = null;
+                    
+                    // Update format info
+                    const formatInfo = document.getElementById('formatInfo');
+                    const hdModeToggle = document.getElementById('hdModeToggle');
+                    if (result.original_format) {
+                        formatInfo.textContent = `Format: ${result.original_format} (${hdModeToggle.checked ? 'HD Quality' : 'Standard Quality'})`;
+                    } else {
+                        formatInfo.textContent = hdModeToggle.checked ? 'HD Mode active' : 'Standard quality';
+                    }
+                    
+                    displayImage();
+                    document.getElementById('detectBtn').disabled = false;
+                    document.getElementById('resetViewBtn').disabled = false;
+                    updateStatus(`Image loaded: ${result.filename} (${result.width}×${result.height})`);
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Upload failed: ' + error.message);
+            } finally {
+                showLoading(false);
+                showUploadProgress(false);
+            }
+        }
+
+        function simulateUploadProgress() {
+            const progressBar = document.getElementById('uploadBar');
+            const progressPercent = document.getElementById('uploadPercent');
+            let progress = 0;
+            
+            const interval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 90) progress = 90;
+                
+                progressBar.style.width = progress + '%';
+                progressPercent.textContent = Math.round(progress) + '%';
+                
+                if (progress >= 90) {
+                    clearInterval(interval);
+                }
+            }, 100);
+        }
+
+        function showUploadProgress(show) {
+            const progressDiv = document.getElementById('uploadProgress');
+            progressDiv.style.display = show ? 'block' : 'none';
+            
+            if (!show) {
+                // Reset progress
+                document.getElementById('uploadBar').style.width = '0%';
+                document.getElementById('uploadPercent').textContent = '0%';
+            }
+        }
+
+        async function handleHDModeToggle() {
+            if (!currentImage) return;
+            
+            const hdModeToggle = document.getElementById('hdModeToggle');
+            const formatInfo = document.getElementById('formatInfo');
+            
+            try {
+                showLoading(true);
+                
+                const endpoint = hdModeToggle.checked ? '/image_hd' : '/image';
+                const response = await fetch(endpoint);
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load image: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Update current image
+                    currentImage.data = result.image;
+                    currentImage.width = result.width;
+                    currentImage.height = result.height;
+                    
+                    // Clear cached base image since image changed
+                    cachedBaseImage = null;
+                    
+                    // Update format info
+                    if (result.format) {
+                        formatInfo.textContent = `Format: ${result.format} (${hdModeToggle.checked ? 'HD Quality' : 'Standard Quality'})`;
+                    } else {
+                        formatInfo.textContent = hdModeToggle.checked ? 'HD Mode active' : 'Standard quality';
+                    }
+                    
+                    // Redraw the image
+                    displayImage();
+                } else {
+                    throw new Error(result.error || 'Failed to toggle HD mode');
+                }
+                
+            } catch (error) {
+                console.error('HD Mode toggle error:', error);
+                showError('Failed to toggle HD mode: ' + error.message);
+                // Reset toggle on error
+                hdModeToggle.checked = !hdModeToggle.checked;
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function displayImage() {
+            if (!currentImage || !currentImage.data) return;
+            
+            const img = new Image();
+            img.onload = function() {
+                // Calculate base scale to fit image in container
+                const containerWidth = canvasContainer.clientWidth;
+                const containerHeight = canvasContainer.clientHeight;
+                
+                const scaleX = containerWidth / currentImage.width;
+                const scaleY = containerHeight / currentImage.height;
+                imageBaseScale = Math.min(scaleX, scaleY, 1); // Don't scale up beyond 100% initially
+                
+                // Apply user scale and zoom
+                imageScale = imageBaseScale * userScale * zoomLevel;
+                
+                // Set canvas size
+                canvas.width = currentImage.width * imageScale;
+                canvas.height = currentImage.height * imageScale;
+                
+                // Update zoom level display
+                document.getElementById('zoomLevel').textContent = Math.round(zoomLevel * 100) + '%';
+                
+                // Clear and draw image
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                
+                // Draw components if any
+                drawComponents();
+            };
+            img.src = currentImage.data;
+        }
+
+        async function updateImageScale() {
+            const scaleSlider = document.getElementById('imageScale');
+            const scaleValue = document.getElementById('scaleValue');
+            
+            userScale = scaleSlider.value / 100;
+            scaleValue.textContent = scaleSlider.value;
+            
+            displayImage();
+        }
+
+        function resetImageView() {
+            const scaleSlider = document.getElementById('imageScale');
+            scaleSlider.value = 100;
+            updateImageScale();
+        }
+
+        async function runDetection() {
+            if (!currentImage) return;
+            
+            showLoading(true);
+            updateStatus('Running detection...');
+            
+            try {
+                const params = {
+                    threshold: document.getElementById('threshold').value,
+                    fixed_thresh: parseInt(document.getElementById('fixedThresh').value),
+                    morph_w: parseInt(document.getElementById('morphW').value),
+                    morph_h: parseInt(document.getElementById('morphH').value),
+                    min_area: parseInt(document.getElementById('minArea').value),
+                    min_w: parseInt(document.getElementById('minW').value),
+                    min_h: parseInt(document.getElementById('minH').value)
+                };
+                
+                const response = await fetch('/detect', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(params)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    components = result.components;
+                    selectedComponents.clear();
+                    
+                    updateComponentsList();
+                    updateStats();
+                    
+                    drawComponents();
+                    
+                    // Show debug images
+                    if (result.debug_images) {
+                        showDebugImages(result.debug_images);
+                    }
+                    
+                    // Update status with truncation info if needed
+                    let statusMessage = `Detection complete: ${result.count} components found`;
+                    if (result.truncated) {
+                        statusMessage += ` (showing first ${components.length})`;
+                    }
+                    updateStatus(statusMessage);
+                    
+                    // Enable action buttons
+                    document.getElementById('saveBtn').disabled = components.length === 0;
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Detection failed: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function drawComponents() {
+            if (!currentImage || !components.length) return;
+            
+            // Update zoom level display
+            document.getElementById('zoomLevel').textContent = Math.round(zoomLevel * 100) + '%';
+            
+            // Redraw image first
+            const img = new Image();
+            img.onload = function() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                
+                // Draw component boxes
+                drawComponentOverlay();
+            };
+            img.src = currentImage.data;
+        }
+
+        function drawComponentOverlay() {
+            if (!components.length || !currentImage || !currentImage.data) return;
+            
+            // Clear canvas and redraw base image
+            const img = new Image();
+            img.onload = function() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                
+                // Draw component boxes using the calculated imageScale
+                components.forEach((comp, index) => {
+                    const isSelected = selectedComponents.has(index);
+                    
+                    const x = comp.x * imageScale;
+                    const y = comp.y * imageScale;
+                    const w = comp.w * imageScale;
+                    const h = comp.h * imageScale;
+                    
+                    // Box outline
+                    ctx.strokeStyle = isSelected ? '#ff6b35' : '#00ff00';
+                    ctx.lineWidth = isSelected ? 3 : 2;
+                    ctx.strokeRect(x, y, w, h);
+                    
+                    // Box number background
+                    ctx.fillStyle = isSelected ? '#ff6b35' : '#00ff00';
+                    const labelWidth = Math.max(25, ctx.measureText(index + 1).width + 10);
+                    ctx.fillRect(x, y, labelWidth, 20);
+                    
+                    // Box number text
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 12px Arial';
+                    ctx.fillText(index + 1, x + 5, y + 14);
+                });
+            };
+            img.src = currentImage.data;
+        }
+
+        function drawComponentOverlaySync() {
+            if (!components.length) return;
+            
+            // Synchronous version for drag operations - assumes image is already drawn
+            components.forEach((comp, index) => {
+                const isSelected = selectedComponents.has(index);
+                
+                const x = comp.x * imageScale;
+                const y = comp.y * imageScale;
+                const w = comp.w * imageScale;
+                const h = comp.h * imageScale;
+                
+                // Box outline
+                ctx.strokeStyle = isSelected ? '#ff6b35' : '#00ff00';
+                ctx.lineWidth = isSelected ? 3 : 2;
+                ctx.strokeRect(x, y, w, h);
+                
+                // Box number background
+                ctx.fillStyle = isSelected ? '#ff6b35' : '#00ff00';
+                const labelWidth = Math.max(25, ctx.measureText(index + 1).width + 10);
+                ctx.fillRect(x, y, labelWidth, 20);
+                
+                // Box number text
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText(index + 1, x + 5, y + 14);
+            });
+        }
+
+        function redrawWithCachedImage() {
+            if (cachedBaseImage) {
+                // Clear and draw cached base image
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(cachedBaseImage, 0, 0);
+                
+                // Draw component overlay synchronously
+                drawComponentOverlaySync();
+            }
+        }
+
+        function handleCanvasMouseDown(e) {
+            if (!currentImage) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const canvasX = e.clientX - rect.left;
+            const canvasY = e.clientY - rect.top;
+            const originalX = canvasX / imageScale;
+            const originalY = canvasY / imageScale;
+            
+            dragStart = {x: originalX, y: originalY};
+            mouseDownPos = {x: canvasX, y: canvasY};
+            hasDraggedMouse = false;
+            
+            // Check for Ctrl+Click for selection mode
+            if (e.ctrlKey || e.metaKey) {
+                // Selection mode - find which component was clicked
+                for (let i = components.length - 1; i >= 0; i--) {
+                    const comp = components[i];
+                    if (originalX >= comp.x && originalX <= comp.x + comp.w &&
+                        originalY >= comp.y && originalY <= comp.y + comp.h) {
+                        
+                        // Toggle selection
+                        if (selectedComponents.has(i)) {
+                            selectedComponents.delete(i);
+                        } else {
+                            selectedComponents.add(i);
+                        }
+                        
+                        updateComponentsList();
+                        drawComponentOverlay();
+                        updateStats();
+                        updatePreview();
+                        e.preventDefault();
+                        return;
+                    }
+                }
+                
+                // If no component was clicked, clear selection (unless Shift is also held)
+                if (!e.shiftKey) {
+                    selectedComponents.clear();
+                    updateComponentsList();
+                    drawComponentOverlay();
+                    updateStats();
+                    updatePreview();
+                }
+                e.preventDefault();
+                return;
+            }
+            
+            if (boxCreationMode) {
+                // Start creating new box
+                isCreatingBox = true;
+                e.preventDefault();
+                return;
+            }
+            
+            // Check if clicking on existing component for dragging/resizing
+            for (let i = components.length - 1; i >= 0; i--) {
+                const comp = components[i];
+                const handle = getResizeHandle(originalX, originalY, comp);
+                
+                if (handle) {
+                    isDragging = true;
+                    dragComponent = i;
+                    dragHandle = handle;
+                    hasDraggedMouse = true; // Mark as dragged since this is a drag operation
+                    e.preventDefault();
+                    return;
+                }
+            }
+        }
+
+        function handleCanvasMouseMove(e) {
+            if (!currentImage) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const canvasX = e.clientX - rect.left;
+            const canvasY = e.clientY - rect.top;
+            const originalX = canvasX / imageScale;
+            const originalY = canvasY / imageScale;
+            
+            // Track last mouse position
+            lastMouseX = canvasX;
+            lastMouseY = canvasY;
+            
+            // Check if mouse has moved significantly (more than 3 pixels)
+            if (!hasDraggedMouse && mouseDownPos) {
+                const deltaX = Math.abs(canvasX - mouseDownPos.x);
+                const deltaY = Math.abs(canvasY - mouseDownPos.y);
+                if (deltaX > 3 || deltaY > 3) {
+                    hasDraggedMouse = true;
+                }
+            }
+            
+            // Update cursor based on what's under mouse
+            if (boxCreationMode) {
+                canvas.style.cursor = 'crosshair';
+            } else if (!isDragging && !isCreatingBox) {
+                let cursor = 'default';
+                
+                // Check for Ctrl key for selection mode
+                if (e.ctrlKey || e.metaKey) {
+                    // Check if hovering over a component
+                    for (let i = components.length - 1; i >= 0; i--) {
+                        const comp = components[i];
+                        if (originalX >= comp.x && originalX <= comp.x + comp.w &&
+                            originalY >= comp.y && originalY <= comp.y + comp.h) {
+                            cursor = 'pointer';
+                            break;
+                        }
+                    }
+                } else {
+                    // Normal mode - check for resize handles
+                    for (let i = components.length - 1; i >= 0; i--) {
+                        const handle = getResizeHandle(originalX, originalY, components[i]);
+                        if (handle) {
+                            cursor = getHandleCursor(handle);
+                            break;
+                        }
+                    }
+                }
+                canvas.style.cursor = cursor;
+            }
+            
+            // Handle dragging/resizing
+            if (isDragging && dragComponent !== null) {
+                const comp = components[dragComponent];
+                const dx = originalX - dragStart.x;
+                const dy = originalY - dragStart.y;
+                
+                if (dragHandle === 'move') {
+                    // Move component
+                    comp.x = Math.max(0, comp.x + dx);
+                    comp.y = Math.max(0, comp.y + dy);
+                } else {
+                    // Resize component
+                    resizeComponent(comp, dx, dy, dragHandle);
+                }
+                
+                dragStart = {x: originalX, y: originalY};
+                
+                // Use efficient drawing during drag - cache base image if needed
+                if (!cachedBaseImage && currentImage && currentImage.data) {
+                    const img = new Image();
+                    img.onload = function() {
+                        // Create cached version
+                        const tempCanvas = document.createElement('canvas');
+                        tempCanvas.width = canvas.width;
+                        tempCanvas.height = canvas.height;
+                        const tempCtx = tempCanvas.getContext('2d');
+                        tempCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        cachedBaseImage = tempCanvas;
+                        
+                        // Draw immediately
+                        redrawWithCachedImage();
+                    };
+                    img.src = currentImage.data;
+                } else if (cachedBaseImage) {
+                    redrawWithCachedImage();
+                }
+                return;
+            }
+            
+            // Handle box creation
+            if (isCreatingBox) {
+                const startX = Math.min(dragStart.x, originalX);
+                const startY = Math.min(dragStart.y, originalY);
+                const width = Math.abs(originalX - dragStart.x);
+                const height = Math.abs(originalY - dragStart.y);
+                
+                // Draw temporary box
+                if (currentImage && currentImage.data) {
+                    const img = new Image();
+                    img.onload = function() {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        
+                        // Draw existing components
+                        drawComponentOverlay();
+                        
+                        // Draw temporary box
+                        ctx.strokeStyle = '#ff0000';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.strokeRect(startX * imageScale, startY * imageScale, width * imageScale, height * imageScale);
+                        ctx.setLineDash([]);
+                    };
+                    img.src = currentImage.data;
+                }
+                return;
+            }
+            
+            // Regular mouse tracking
+            updateStatus(`Mouse: (${Math.round(originalX)}, ${Math.round(originalY)}) | Image: ${currentImage.width}×${currentImage.height} | Scale: ${(userScale * 100).toFixed(0)}%`);
+        }
+
+        async function handleCanvasMouseUp(e) {
+            if (!currentImage) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const canvasX = e.clientX - rect.left;
+            const canvasY = e.clientY - rect.top;
+            const originalX = canvasX / imageScale;
+            const originalY = canvasY / imageScale;
+            
+            // Finish creating box
+            if (isCreatingBox) {
+                isCreatingBox = false;
+                
+                const startX = Math.min(dragStart.x, originalX);
+                const startY = Math.min(dragStart.y, originalY);
+                const width = Math.abs(originalX - dragStart.x);
+                const height = Math.abs(originalY - dragStart.y);
+                
+                // Only create box if it's large enough
+                if (width > 10 && height > 10) {
+                    await createNewComponent(startX, startY, width, height);
+                }
+                
+                drawComponents();
+                return;
+            }
+            
+            // Finish dragging/resizing
+            if (isDragging && dragComponent !== null) {
+                // Immediately stop dragging to prevent further updates
+                const componentToUpdate = dragComponent;
+                isDragging = false;
+                dragComponent = null;
+                dragHandle = null;
+                
+                // Clear cached image to ensure fresh rendering
+                cachedBaseImage = null;
+                
+                // Update backend and refresh UI when complete
+                updateComponent(componentToUpdate).then(() => {
+                    // Redraw with full image reload for clean final state
+                    drawComponents();
+                }).catch(error => {
+                    console.error('Failed to update component:', error);
+                    showError('Failed to save component changes');
+                    // Still redraw even on error
+                    drawComponents();
+                });
+            }
+            
+            // Reset drag tracking for next interaction
+            mouseDownPos = null;
+            hasDraggedMouse = false;
+        }
+
+        function handleCanvasClick(e) {
+            if (!currentImage || components.length === 0) return;
+            if (isDragging || isCreatingBox || boxCreationMode) return;
+            
+            // Don't handle click if mouse was dragged significantly
+            if (hasDraggedMouse) return;
+            
+            // If Ctrl was used, selection was already handled in mousedown
+            if (e.ctrlKey || e.metaKey) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const canvasX = e.clientX - rect.left;
+            const canvasY = e.clientY - rect.top;
+            
+            // Convert canvas coordinates to original image coordinates
+            const originalX = canvasX / imageScale;
+            const originalY = canvasY / imageScale;
+            
+            // Find clicked component
+            let clickedComponent = false;
+            for (let i = components.length - 1; i >= 0; i--) {
+                const comp = components[i];
+                if (originalX >= comp.x && originalX <= comp.x + comp.w && 
+                    originalY >= comp.y && originalY <= comp.y + comp.h) {
+                    
+                    // Only handle selection if this wasn't a drag operation
+                    // Normal click selects single component (clears others)
+                    selectedComponents.clear();
+                    selectedComponents.add(i);
+                    clickedComponent = true;
+                    
+                    updateComponentsList();
+                    drawComponents();
+                    updateStats();
+                    updatePreview();
+                    break;
+                }
+            }
+            
+            // If clicked on empty area, clear selection
+            if (!clickedComponent) {
+                selectedComponents.clear();
+                updateComponentsList();
+                drawComponents();
+                updateStats();
+                updatePreview();
+            }
+        }
+
+        function getResizeHandle(x, y, comp) {
+            const tolerance = 8 / imageScale; // 8 pixels tolerance adjusted for scale
+            
+            const left = comp.x;
+            const right = comp.x + comp.w;
+            const top = comp.y;
+            const bottom = comp.y + comp.h;
+            
+            // Check corners first
+            if (Math.abs(x - left) <= tolerance && Math.abs(y - top) <= tolerance) return 'resize-nw';
+            if (Math.abs(x - right) <= tolerance && Math.abs(y - top) <= tolerance) return 'resize-ne';
+            if (Math.abs(x - left) <= tolerance && Math.abs(y - bottom) <= tolerance) return 'resize-sw';
+            if (Math.abs(x - right) <= tolerance && Math.abs(y - bottom) <= tolerance) return 'resize-se';
+            
+            // Check edges
+            if (Math.abs(x - left) <= tolerance && y >= top && y <= bottom) return 'resize-w';
+            if (Math.abs(x - right) <= tolerance && y >= top && y <= bottom) return 'resize-e';
+            if (Math.abs(y - top) <= tolerance && x >= left && x <= right) return 'resize-n';
+            if (Math.abs(y - bottom) <= tolerance && x >= left && x <= right) return 'resize-s';
+            
+            // Check if inside for moving
+            if (x >= left && x <= right && y >= top && y <= bottom) return 'move';
+            
+            return null;
+        }
+
+        function getHandleCursor(handle) {
+            switch (handle) {
+                case 'resize-nw': return 'nw-resize';
+                case 'resize-ne': return 'ne-resize';
+                case 'resize-sw': return 'sw-resize';
+                case 'resize-se': return 'se-resize';
+                case 'resize-n': return 'n-resize';
+                case 'resize-s': return 's-resize';
+                case 'resize-e': return 'e-resize';
+                case 'resize-w': return 'w-resize';
+                case 'move': return 'move';
+                default: return 'default';
+            }
+        }
+
+        function resizeComponent(comp, dx, dy, handle) {
+            const minSize = 10;
+            
+            switch (handle) {
+                case 'resize-nw':
+                    comp.w = Math.max(minSize, comp.w - dx);
+                    comp.h = Math.max(minSize, comp.h - dy);
+                    comp.x += dx;
+                    comp.y += dy;
+                    break;
+                case 'resize-ne':
+                    comp.w = Math.max(minSize, comp.w + dx);
+                    comp.h = Math.max(minSize, comp.h - dy);
+                    comp.y += dy;
+                    break;
+                case 'resize-sw':
+                    comp.w = Math.max(minSize, comp.w - dx);
+                    comp.h = Math.max(minSize, comp.h + dy);
+                    comp.x += dx;
+                    break;
+                case 'resize-se':
+                    comp.w = Math.max(minSize, comp.w + dx);
+                    comp.h = Math.max(minSize, comp.h + dy);
+                    break;
+                case 'resize-n':
+                    comp.h = Math.max(minSize, comp.h - dy);
+                    comp.y += dy;
+                    break;
+                case 'resize-s':
+                    comp.h = Math.max(minSize, comp.h + dy);
+                    break;
+                case 'resize-e':
+                    comp.w = Math.max(minSize, comp.w + dx);
+                    break;
+                case 'resize-w':
+                    comp.w = Math.max(minSize, comp.w - dx);
+                    comp.x += dx;
+                    break;
+            }
+            
+            comp.area = comp.w * comp.h;
+        }
+
+        async function createNewComponent(x, y, w, h) {
+            try {
+                const response = await fetch('/add_component', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        x: Math.round(x),
+                        y: Math.round(y),
+                        w: Math.round(w),
+                        h: Math.round(h)
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    components.push(result.component);
+                    updateComponentsList();
+                    updateStats();
+                    updateStatus(`Created new component: ${Math.round(w)}×${Math.round(h)} at (${Math.round(x)}, ${Math.round(y)})`);
+                    document.getElementById('saveBtn').disabled = false;
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Create component failed: ' + error.message);
+            }
+        }
+
+        async function updateComponent(componentId) {
+            try {
+                const comp = components[componentId];
+                const updateData = {
+                    id: componentId,
+                    x: Math.round(comp.x),
+                    y: Math.round(comp.y),
+                    w: Math.round(comp.w),
+                    h: Math.round(comp.h)
+                };
+                
+                console.log('Updating component:', updateData);
+                
+                const response = await fetch('/update_component', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(updateData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    console.log('Component update successful:', result.component);
+                    updateComponentsList();
+                    updateStats();
+                    updateStatus(`Updated component ${componentId + 1}`);
+                    
+                    // Update local component data to match server
+                    if (result.component) {
+                        components[componentId] = result.component;
+                    }
+                    
+                    // Update preview after ensuring component data is synced
+                    updatePreview();
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Update component failed: ' + error.message);
+            }
+        }
+
+        // Zoom Functions
+        function handleCanvasWheel(e) {
+            if (!currentImage || !e.ctrlKey) return;
+            
+            e.preventDefault();
+            
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            // Calculate zoom direction
+            const delta = e.deltaY > 0 ? -zoomStep : zoomStep;
+            
+            // Apply zoom
+            zoomAtPoint(mouseX, mouseY, delta);
+        }
+
+        function handleKeyDown(e) {
+            if (!currentImage) return;
+            
+            // Update cursor when Ctrl is pressed
+            if (e.ctrlKey && canvas) {
+                updateCanvasCursor();
+            }
+            
+            // Delete key to delete selected components
+            if (e.key === 'Delete' && selectedComponents.size > 0) {
+                e.preventDefault();
+                deleteSelected();
+                return;
+            }
+            
+            // Ctrl + 0 to reset zoom
+            if (e.ctrlKey && e.key === '0') {
+                e.preventDefault();
+                resetZoom();
+            }
+            // Ctrl + Plus to zoom in
+            else if (e.ctrlKey && (e.key === '+' || e.key === '=')) {
+                e.preventDefault();
+                zoomIn();
+            }
+            // Ctrl + Minus to zoom out
+            else if (e.ctrlKey && e.key === '-') {
+                e.preventDefault();
+                zoomOut();
+            }
+        }
+
+        function handleKeyUp(e) {
+            if (!currentImage) return;
+            
+            // Update cursor when Ctrl is released
+            if (e.key === 'Control' || e.key === 'Meta') {
+                updateCanvasCursor();
+            }
+        }
+
+        function updateCanvasCursor() {
+            if (!canvas || isDragging || isCreatingBox) return;
+            
+            // Get current mouse position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = lastMouseX || rect.width / 2;
+            const mouseY = lastMouseY || rect.height / 2;
+            
+            const originalX = mouseX / imageScale;
+            const originalY = mouseY / imageScale;
+            
+            let cursor = 'default';
+            
+            if (boxCreationMode) {
+                cursor = 'crosshair';
+            } else {
+                // Create a mock event to check modifiers
+                const mockEvent = { ctrlKey: false, metaKey: false };
+                
+                // Check actual key states
+                if (document.querySelector(':focus') !== document.body) {
+                    // If not focused on body, assume no modifiers
+                } else {
+                    // For now, we'll update cursor on actual mouse move
+                    return;
+                }
+                
+                if (mockEvent.ctrlKey || mockEvent.metaKey) {
+                    // Selection mode cursor
+                    for (let i = components.length - 1; i >= 0; i--) {
+                        const comp = components[i];
+                        if (originalX >= comp.x && originalX <= comp.x + comp.w &&
+                            originalY >= comp.y && originalY <= comp.y + comp.h) {
+                            cursor = 'pointer';
+                            break;
+                        }
+                    }
+                } else {
+                    // Normal mode - check for resize handles
+                    for (let i = components.length - 1; i >= 0; i--) {
+                        const handle = getResizeHandle(originalX, originalY, components[i]);
+                        if (handle) {
+                            cursor = getHandleCursor(handle);
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            canvas.style.cursor = cursor;
+        }
+
+        function zoomAtPoint(mouseX, mouseY, deltaZoom) {
+            const oldZoom = zoomLevel;
+            const newZoom = Math.max(minZoom, Math.min(maxZoom, zoomLevel + deltaZoom));
+            
+            if (newZoom === oldZoom) return;
+            
+            // Get current scroll position
+            const scrollLeft = canvasContainer.scrollLeft;
+            const scrollTop = canvasContainer.scrollTop;
+            
+            // Calculate the zoom factor
+            const zoomFactor = newZoom / oldZoom;
+            
+            // Calculate new scroll position to keep mouse position centered
+            const newScrollLeft = (scrollLeft + mouseX) * zoomFactor - mouseX;
+            const newScrollTop = (scrollTop + mouseY) * zoomFactor - mouseY;
+            
+            // Apply zoom
+            zoomLevel = newZoom;
+            updateZoom();
+            
+            // Update scroll position
+            canvasContainer.scrollLeft = newScrollLeft;
+            canvasContainer.scrollTop = newScrollTop;
+        }
+
+        function zoomIn() {
+            const centerX = canvasContainer.clientWidth / 2;
+            const centerY = canvasContainer.clientHeight / 2;
+            zoomAtPoint(centerX, centerY, zoomStep);
+        }
+
+        function zoomOut() {
+            const centerX = canvasContainer.clientWidth / 2;
+            const centerY = canvasContainer.clientHeight / 2;
+            zoomAtPoint(centerX, centerY, -zoomStep);
+        }
+
+        function resetZoom() {
+            zoomLevel = 1.0;
+            updateZoom();
+            
+            // Center the image
+            const containerRect = canvasContainer.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+            
+            canvasContainer.scrollLeft = (canvas.width - containerRect.width) / 2;
+            canvasContainer.scrollTop = (canvas.height - containerRect.height) / 2;
+        }
+
+        function updateZoom() {
+            if (!currentImage) return;
+            
+            // Update zoom level display
+            document.getElementById('zoomLevel').textContent = Math.round(zoomLevel * 100) + '%';
+            
+            // Recalculate image scale with zoom
+            const containerWidth = canvasContainer.clientWidth;
+            const containerHeight = canvasContainer.clientHeight;
+            
+            // Calculate base scale to fit image in container
+            const scaleX = containerWidth / currentImage.width;
+            const scaleY = containerHeight / currentImage.height;
+            imageBaseScale = Math.min(scaleX, scaleY, 1); // Don't scale up beyond 100% initially
+            
+            // Apply user zoom
+            imageScale = imageBaseScale * userScale * zoomLevel;
+            
+            // Update canvas size
+            canvas.width = currentImage.width * imageScale;
+            canvas.height = currentImage.height * imageScale;
+            
+            // Redraw the base image first
+            if (currentImage && currentImage.data) {
+                const img = new Image();
+                img.onload = function() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    // Then draw components overlay
+                    drawComponentOverlay();
+                };
+                img.src = currentImage.data;
+            }
+        }
+
+        function updateComponentsList() {
+            const list = document.getElementById('componentsList');
+            
+            if (components.length === 0) {
+                list.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">No components detected yet</div>';
+                return;
+            }
+            
+            list.innerHTML = '';
+            
+            components.forEach((comp, index) => {
+                const item = document.createElement('div');
+                item.className = 'component-item';
+                if (selectedComponents.has(index)) {
+                    item.classList.add('selected');
+                }
+                
+                item.innerHTML = `
+                    <div>
+                        <input type="checkbox" class="component-checkbox" ${selectedComponents.has(index) ? 'checked' : ''} 
+                               onchange="toggleComponent(${index})">
+                        <strong>Component ${index + 1}</strong>
+                        <div class="component-info">
+                            Position: (${comp.x}, ${comp.y})<br>
+                            Size: ${comp.w}×${comp.h}<br>
+                            Area: ${comp.area.toLocaleString()} px
+                        </div>
+                    </div>
+                `;
+                
+                item.addEventListener('click', (e) => {
+                    if (e.target.type !== 'checkbox') {
+                        toggleComponent(index, e.ctrlKey || e.metaKey);
+                    }
+                });
+                
+                list.appendChild(item);
+            });
+            
+            // Update buttons
+            const hasSelection = selectedComponents.size > 0;
+            document.getElementById('mergeBtn').disabled = selectedComponents.size < 2;
+            document.getElementById('deleteBtn').disabled = !hasSelection;
+            document.getElementById('expandBtn').disabled = !hasSelection;
+        }
+
+        function toggleComponent(index, additive = false) {
+            if (!additive) {
+                selectedComponents.clear();
+            }
+            
+            if (selectedComponents.has(index)) {
+                selectedComponents.delete(index);
+            } else {
+                selectedComponents.add(index);
+            }
+            
+            updateComponentsList();
+            drawComponents();
+            updateStats();
+            updatePreview();
+        }
+
+        function updateStats() {
+            document.getElementById('totalComponents').textContent = components.length;
+            document.getElementById('selectedCount').textContent = selectedComponents.size;
+            
+            const totalArea = Array.from(selectedComponents)
+                .reduce((sum, i) => sum + components[i].area, 0);
+            document.getElementById('totalArea').textContent = totalArea.toLocaleString();
+        }
+
+        async function updatePreview() {
+            const previewPanel = document.getElementById('previewPanel');
+            const previewImage = document.getElementById('previewImage');
+            const previewInfo = document.getElementById('previewInfo');
+            
+            if (selectedComponents.size !== 1) {
+                previewPanel.style.display = 'none';
+                return;
+            }
+            
+            const componentIndex = Array.from(selectedComponents)[0];
+            console.log('Updating preview for component:', componentIndex);
+            console.log('Local component data:', components[componentIndex]);
+            
+            try {
+                const response = await fetch(`/preview/${componentIndex}`);
+                const result = await response.json();
+                
+                console.log('Preview response:', result);
+                
+                if (result.success) {
+                    previewImage.src = result.image;
+                    previewInfo.innerHTML = `
+                        <strong>Component ${componentIndex + 1}</strong><br>
+                        Position: (${result.component.x}, ${result.component.y})<br>
+                        Size: ${result.component.w}×${result.component.h}<br>
+                        Area: ${result.component.area.toLocaleString()} pixels
+                    `;
+                    previewPanel.style.display = 'block';
+                } else {
+                    console.error('Preview failed:', result.error);
+                }
+            } catch (error) {
+                console.error('Preview error:', error);
+            }
+        }
+
+        async function mergeSelected() {
+            if (selectedComponents.size < 2) return;
+            
+            try {
+                const response = await fetch('/merge', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({indices: Array.from(selectedComponents)})
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    components = result.components;
+                    selectedComponents.clear();
+                    
+                    updateComponentsList();
+                    updateStats();
+                    updatePreview();
+                    
+                    drawComponents();
+                    
+                    updateStatus(`Merged components. ${result.count} components remaining.`);
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Merge failed: ' + error.message);
+            }
+        }
+
+        async function expandSelected() {
+            if (selectedComponents.size === 0) return;
+            
+            try {
+                const proximity = parseInt(document.getElementById('proximity').value);
+                const similarity = parseInt(document.getElementById('similarity').value) / 100;
+                
+                const response = await fetch('/expand', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        indices: Array.from(selectedComponents),
+                        proximity: proximity,
+                        similarity: similarity
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Update components with expanded boxes
+                    components = result.components;
+                    
+                    updateComponentsList();
+                    updateStats();
+                    updatePreview();
+                    drawComponents();
+                    
+                    updateStatus(`Expanded ${selectedComponents.size} boxes by ${result.expansion_pixels} pixels`);
+                    document.getElementById('saveBtn').disabled = false;
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Expand failed: ' + error.message);
+            }
+        }
+
+        function toggleBoxCreation() {
+            boxCreationMode = !boxCreationMode;
+            const btn = document.getElementById('createBoxBtn');
+            const modeDiv = document.getElementById('boxCreationMode');
+            
+            if (boxCreationMode) {
+                btn.textContent = 'Exit Creation Mode';
+                btn.style.background = '#e74c3c';
+                modeDiv.style.display = 'block';
+                canvas.style.cursor = 'crosshair';
+            } else {
+                btn.textContent = 'Create New Box';
+                btn.style.background = '';
+                modeDiv.style.display = 'none';
+                canvas.style.cursor = 'default';
+            }
+        }
+
+        async function deleteSelected() {
+            if (selectedComponents.size === 0) return;
+            
+            try {
+                const response = await fetch('/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({indices: Array.from(selectedComponents)})
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    components = result.components;
+                    selectedComponents.clear();
+                    
+                    updateComponentsList();
+                    updateStats();
+                    updatePreview();
+                    
+                    drawComponents();
+                    
+                    updateStatus(`Deleted components. ${result.count} components remaining.`);
+                    
+                    document.getElementById('saveBtn').disabled = components.length === 0;
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Delete failed: ' + error.message);
+            }
+        }
+
+        async function saveCrops() {
+            if (components.length === 0) return;
+            
+            showLoading(true);
+            updateStatus('Saving crops...');
+            
+            try {
+                const params = {
+                    output_folder: document.getElementById('outputFolder').value || 'crops',
+                    top_pct: parseInt(document.getElementById('topPct').value) / 100,
+                    ocr_location: document.getElementById('ocrLocation').value
+                };
+                
+                console.log('Save crops params:', params);
+                
+                const response = await fetch('/save', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(params)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showSuccess(`Saved ${result.files_saved} crops to ${result.output_folder}`);
+                    updateStatus(`Saved ${result.files_saved} files successfully`);
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Save failed: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function showDebugImages(debugImages) {
+            const debugPanel = document.getElementById('debugPanel');
+            const debugImagesContainer = document.getElementById('debugImages');
+            
+            debugImagesContainer.innerHTML = '';
+            
+            Object.entries(debugImages).forEach(([name, imageData]) => {
+                const div = document.createElement('div');
+                div.className = 'debug-image';
+                div.innerHTML = `
+                    <img src="${imageData}" alt="${name}">
+                    <label>${name.charAt(0).toUpperCase() + name.slice(1)}</label>
+                `;
+                debugImagesContainer.appendChild(div);
+            });
+            
+            debugPanel.style.display = 'block';
+        }
+
+        function showLoading(show) {
+            const loading = document.getElementById('loading');
+            loading.classList.toggle('show', show);
+        }
+
+        function updateStatus(message) {
+            document.getElementById('statusBar').textContent = message;
+        }
+
+        function showError(message) {
+            // Remove existing messages
+            document.querySelectorAll('.error, .success-message').forEach(el => el.remove());
+            
+            const error = document.createElement('div');
+            error.className = 'error';
+            error.textContent = message;
+            
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.insertBefore(error, sidebar.firstChild);
+            
+            setTimeout(() => error.remove(), 5000);
+        }
+
+        function showSuccess(message) {
+            // Remove existing messages  
+            document.querySelectorAll('.error, .success-message').forEach(el => el.remove());
+            
+            const success = document.createElement('div');
+            success.className = 'success-message';
+            success.textContent = message;
+            
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.insertBefore(success, sidebar.firstChild);
+            
+            setTimeout(() => success.remove(), 3000);
+        }
+    </script>
+</body>
+</html>
