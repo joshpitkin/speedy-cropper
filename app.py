@@ -26,6 +26,13 @@ try:
 except ImportError:
     HAVE_TESSERACT = False
 
+# PDF processing
+try:
+    import fitz  # PyMuPDF
+    HAVE_PYMUPDF = True
+except ImportError:
+    HAVE_PYMUPDF = False
+
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(16)
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max file size
@@ -425,6 +432,112 @@ class ImageProcessor:
                     break
                     
         return list(candidates)
+
+class PDFProcessor:
+    """Handles PDF to image conversion operations"""
+    
+    @staticmethod
+    def convert_pdf_to_images(pdf_path, dpi=300, format='jpg', output_dir=None):
+        """
+        Convert PDF pages to images using PyMuPDF
+        
+        Args:
+            pdf_path: Path to PDF file
+            dpi: Output image resolution (default: 300)
+            format: Image format 'jpg' or 'png' (default: 'jpg')
+            output_dir: Output directory (default: same as PDF location)
+            
+        Returns:
+            dict with success status, image paths, and metadata
+        """
+        if not HAVE_PYMUPDF:
+            return {
+                'success': False,
+                'error': 'PyMuPDF not available',
+                'images': []
+            }
+        
+        try:
+            # Open PDF document
+            doc = fitz.open(pdf_path)
+            
+            # Setup output directory
+            if output_dir is None:
+                output_dir = Path(pdf_path).parent / f"{Path(pdf_path).stem}_images"
+            else:
+                output_dir = Path(output_dir)
+            
+            output_dir.mkdir(exist_ok=True)
+            
+            # Convert each page to image
+            image_paths = []
+            pdf_name = Path(pdf_path).stem
+            
+            for page_num in range(len(doc)):
+                try:
+                    # Load page
+                    page = doc.load_page(page_num)
+                    
+                    # Create pixmap with specified DPI
+                    mat = fitz.Matrix(dpi/72.0, dpi/72.0)  # 72 DPI is default
+                    pix = page.get_pixmap(matrix=mat)
+                    
+                    # Generate output filename
+                    page_filename = f"{pdf_name}_page_{page_num + 1:04d}.{format}"
+                    output_path = output_dir / page_filename
+                    
+                    # Save image
+                    if format.lower() == 'png':
+                        pix.save(str(output_path))
+                    else:
+                        # For JPG, convert to PIL for better quality control
+                        img_data = pix.tobytes("ppm")
+                        img = Image.open(io.BytesIO(img_data))
+                        img.save(str(output_path), "JPEG", quality=95, optimize=True)
+                    
+                    image_paths.append(str(output_path))
+                    
+                except Exception as e:
+                    print(f"Error processing page {page_num + 1}: {e}")
+                    continue
+            
+            doc.close()
+            
+            return {
+                'success': True,
+                'images': image_paths,
+                'total_pages': len(doc),
+                'output_dir': str(output_dir),
+                'pdf_name': pdf_name,
+                'format': format,
+                'dpi': dpi
+            }
+            
+        except Exception as e:
+            return {
+                'success': False,
+                'error': str(e),
+                'images': []
+            }
+    
+    @staticmethod
+    def get_pdf_info(pdf_path):
+        """Get basic information about a PDF file"""
+        if not HAVE_PYMUPDF:
+            return {'success': False, 'error': 'PyMuPDF not available'}
+        
+        try:
+            doc = fitz.open(pdf_path)
+            info = {
+                'success': True,
+                'page_count': len(doc),
+                'metadata': doc.metadata,
+                'filename': Path(pdf_path).name
+            }
+            doc.close()
+            return info
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
 
 # Flask Routes
 
@@ -959,9 +1072,135 @@ def preview_component(component_id):
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
+# PDF Processing Routes
+
+@app.route('/pdf_upload', methods=['POST'])
+def upload_pdf():
+    """Handle PDF upload and get basic info"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No file provided'}), 400
+            
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+
+        # Check if it's a PDF file
+        if not file.filename.lower().endswith('.pdf'):
+            return jsonify({'error': 'Only PDF files are supported'}), 400
+
+        # Save uploaded file
+        filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
+        filepath = UPLOAD_FOLDER / filename
+        file.save(filepath)
+        
+        # Get PDF info
+        pdf_info = PDFProcessor.get_pdf_info(str(filepath))
+        if not pdf_info['success']:
+            return jsonify({'error': f'Failed to read PDF: {pdf_info["error"]}'}), 400
+
+        # Store in session
+        session['current_pdf'] = str(filepath)
+        session['pdf_info'] = pdf_info
+        session.modified = True
+        
+        return jsonify({
+            'success': True,
+            'filename': filename,
+            'page_count': pdf_info['page_count'],
+            'metadata': pdf_info['metadata']
+        })
+        
+    except Exception as e:
+        print(f"PDF upload error: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/pdf_convert', methods=['POST'])
+def convert_pdf():
+    """Convert PDF to images"""
+    try:
+        if 'current_pdf' not in session:
+            return jsonify({'error': 'No PDF uploaded'}), 400
+            
+        # Get parameters
+        params = request.json or {}
+        dpi = int(params.get('dpi', 300))
+        format = params.get('format', 'jpg').lower()
+        
+        if format not in ['jpg', 'png']:
+            return jsonify({'error': 'Format must be jpg or png'}), 400
+            
+        if dpi < 72 or dpi > 600:
+            return jsonify({'error': 'DPI must be between 72 and 600'}), 400
+        
+        # Convert PDF
+        pdf_path = session['current_pdf']
+        result = PDFProcessor.convert_pdf_to_images(
+            pdf_path, 
+            dpi=dpi, 
+            format=format,
+            output_dir=OUTPUT_FOLDER / 'pdf_images'
+        )
+        
+        if not result['success']:
+            return jsonify({'error': f'Conversion failed: {result["error"]}'}), 500
+        
+        # Store results in session
+        session['pdf_conversion_result'] = result
+        session.modified = True
+        
+        return jsonify({
+            'success': True,
+            'total_pages': result['total_pages'],
+            'images_created': len(result['images']),
+            'output_dir': result['output_dir'],
+            'format': result['format'],
+            'dpi': result['dpi']
+        })
+        
+    except Exception as e:
+        print(f"PDF conversion error: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/pdf_download')
+def download_pdf_images():
+    """Download all converted images as a ZIP file"""
+    try:
+        if 'pdf_conversion_result' not in session:
+            return jsonify({'error': 'No conversion results available'}), 400
+        
+        result = session['pdf_conversion_result']
+        
+        # Create a temporary ZIP file
+        import tempfile
+        import zipfile
+        
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.zip') as tmp_file:
+            with zipfile.ZipFile(tmp_file.name, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+                for image_path in result['images']:
+                    if os.path.exists(image_path):
+                        # Add file to ZIP with just the filename (no path)
+                        zip_file.write(image_path, os.path.basename(image_path))
+            
+            # Generate download filename
+            pdf_name = result.get('pdf_name', 'converted')
+            download_name = f"{pdf_name}_images_{result['dpi']}dpi.zip"
+            
+            return send_file(
+                tmp_file.name,
+                as_attachment=True,
+                download_name=download_name,
+                mimetype='application/zip'
+            )
+    
+    except Exception as e:
+        print(f"PDF download error: {e}")
+        return jsonify({'error': str(e)}), 500
+
 if __name__ == '__main__':
     print("🚀 Starting Interactive Component Detection Web App")
     print("📁 Upload folder:", UPLOAD_FOLDER.absolute())
     print("📁 Output folder:", OUTPUT_FOLDER.absolute())
     print("🔍 OCR available:", HAVE_TESSERACT)
+    print("📄 PDF processing available:", HAVE_PYMUPDF)
     app.run(debug=True, host='0.0.0.0', port=5000)

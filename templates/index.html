@@ -443,6 +443,77 @@
                     </div>
                 </div>
                 
+                <!-- PDF to Images Converter -->
+                <div class="section" id="pdfSection">
+                    <h3>📄 PDF to Images Converter</h3>
+                    
+                    <div class="file-upload" onclick="document.getElementById('pdfFileInput').click()">
+                        <div>Click to select or drag & drop a PDF</div>
+                        <small style="color: #666; margin-top: 5px; display: block;">
+                            Converts each PDF page to an image
+                        </small>
+                    </div>
+                    <input type="file" id="pdfFileInput" accept=".pdf" />
+                    
+                    <!-- PDF Info Display -->
+                    <div id="pdfInfo" style="display: none; margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                        <strong id="pdfFilename"></strong>
+                        <div style="font-size: 12px; color: #666; margin-top: 4px;">
+                            <span id="pdfPageCount"></span> pages
+                        </div>
+                    </div>
+                    
+                    <!-- PDF Conversion Settings -->
+                    <div id="pdfSettings" style="display: none; margin-top: 15px;">
+                        <div class="form-group">
+                            <label for="pdfDpi">DPI (Resolution):</label>
+                            <select id="pdfDpi">
+                                <option value="150">150 DPI (Web)</option>
+                                <option value="300" selected>300 DPI (Print)</option>
+                                <option value="600">600 DPI (High Quality)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="pdfFormat">Output Format:</label>
+                            <select id="pdfFormat">
+                                <option value="jpg" selected>JPG (Smaller Size)</option>
+                                <option value="png">PNG (Better Quality)</option>
+                            </select>
+                        </div>
+                        
+                        <button class="btn success" onclick="convertPDF()" id="convertBtn">
+                            🔄 Convert to Images
+                        </button>
+                    </div>
+                    
+                    <!-- PDF Conversion Results -->
+                    <div id="pdfResults" style="display: none; margin-top: 15px;">
+                        <div style="background: #e8f5e8; padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                            <strong>✅ Conversion Complete!</strong>
+                            <div style="font-size: 12px; margin-top: 4px;">
+                                <span id="pdfResultSummary"></span>
+                            </div>
+                        </div>
+                        
+                        <button class="btn info" onclick="downloadPDFImages()" id="downloadBtn">
+                            📥 Download Images (ZIP)
+                        </button>
+                    </div>
+                    
+                    <!-- PDF Progress -->
+                    <div id="pdfProgress" style="display: none; margin-top: 15px;">
+                        <div style="text-align: center; color: #666;">
+                            <div id="pdfProgressText">Converting PDF pages...</div>
+                            <div style="margin-top: 10px;">
+                                <div style="background: #e9ecef; height: 8px; border-radius: 4px;">
+                                    <div id="pdfProgressBar" style="background: #28a745; height: 100%; width: 0%; border-radius: 4px; transition: width 0.3s;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
                 <!-- Detection Parameters -->
                 <div class="section">
                     <h3>🔧 Detection Parameters</h3>
@@ -731,6 +802,10 @@
             canvas.addEventListener('wheel', handleCanvasWheel, { passive: false });
             document.addEventListener('keydown', handleKeyDown);
             document.addEventListener('keyup', handleKeyUp);
+            
+            // PDF file upload
+            const pdfFileInput = document.getElementById('pdfFileInput');
+            pdfFileInput.addEventListener('change', handlePDFFileSelect);
         }
 
         function updateRangeValues() {
@@ -2058,6 +2133,152 @@
             sidebar.insertBefore(success, sidebar.firstChild);
             
             setTimeout(() => success.remove(), 3000);
+        }
+
+        // PDF Processing Functions
+        
+        function handlePDFFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handlePDFFile(file);
+            }
+        }
+
+        async function handlePDFFile(file) {
+            if (!file.type.includes('pdf')) {
+                showError('Please select a PDF file');
+                return;
+            }
+
+            try {
+                showPDFProgress(true, 'Uploading PDF...');
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const response = await fetch('/pdf_upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayPDFInfo(result);
+                    showPDFProgress(false);
+                } else {
+                    throw new Error(result.error);
+                }
+
+            } catch (error) {
+                console.error('PDF upload error:', error);
+                showError(`PDF upload failed: ${error.message}`);
+                showPDFProgress(false);
+            }
+        }
+
+        function displayPDFInfo(info) {
+            document.getElementById('pdfFilename').textContent = info.filename;
+            document.getElementById('pdfPageCount').textContent = info.page_count;
+            
+            document.getElementById('pdfInfo').style.display = 'block';
+            document.getElementById('pdfSettings').style.display = 'block';
+            document.getElementById('pdfResults').style.display = 'none';
+        }
+
+        async function convertPDF() {
+            try {
+                const dpi = document.getElementById('pdfDpi').value;
+                const format = document.getElementById('pdfFormat').value;
+
+                showPDFProgress(true, 'Converting PDF pages to images...');
+
+                const response = await fetch('/pdf_convert', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        dpi: parseInt(dpi),
+                        format: format
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayPDFResults(result);
+                    showPDFProgress(false);
+                    showSuccess(`Successfully converted ${result.total_pages} pages to ${result.format.toUpperCase()} images at ${result.dpi} DPI`);
+                } else {
+                    throw new Error(result.error);
+                }
+
+            } catch (error) {
+                console.error('PDF conversion error:', error);
+                showError(`PDF conversion failed: ${error.message}`);
+                showPDFProgress(false);
+            }
+        }
+
+        function displayPDFResults(result) {
+            document.getElementById('pdfResultSummary').textContent = 
+                `${result.images_created} images created at ${result.dpi} DPI (${result.format.toUpperCase()})`;
+            
+            document.getElementById('pdfResults').style.display = 'block';
+        }
+
+        async function downloadPDFImages() {
+            try {
+                const response = await fetch('/pdf_download');
+                
+                if (!response.ok) {
+                    throw new Error('Download failed');
+                }
+
+                // Create blob and download
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                
+                // Get filename from response headers or use default
+                const contentDisposition = response.headers.get('content-disposition');
+                const filename = contentDisposition 
+                    ? contentDisposition.split('filename=')[1].replace(/"/g, '')
+                    : 'pdf_images.zip';
+                
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showSuccess('Images downloaded successfully!');
+
+            } catch (error) {
+                console.error('Download error:', error);
+                showError(`Download failed: ${error.message}`);
+            }
+        }
+
+        function showPDFProgress(show, message = '') {
+            const progressEl = document.getElementById('pdfProgress');
+            if (show) {
+                progressEl.style.display = 'block';
+                if (message) {
+                    progressEl.querySelector('#pdfProgressText').textContent = message;
+                }
+                // Simulate progress bar animation
+                const progressBar = document.getElementById('pdfProgressBar');
+                progressBar.style.width = '0%';
+                setTimeout(() => {
+                    progressBar.style.width = '100%';
+                }, 100);
+            } else {
+                progressEl.style.display = 'none';
+            }
         }
     </script>
 </body>
