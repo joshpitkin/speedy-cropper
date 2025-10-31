@@ -1,4 +1,4 @@
-# Interactive Cropping / Component Detection Web Ap
+# Speedy Cropper - Interactive Component Detection Tool
 
 A Flask-based web application for detecting and cropping components from images and PDFs. 
 
